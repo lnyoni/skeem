@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Skeem</title>
+<title>Payment demo</title>
 <style>
 :root{--lime:#c6ff39;--ink:#151813;--paper:#f8f8f2;--muted:#555e51;--line:#dedfd4}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px system-ui,sans-serif}
@@ -28,9 +28,10 @@ dd{min-width:0;overflow-wrap:anywhere}
 <p id="demo-notice">Demo · No real money moves</p>
 <header><div class="bar"><div class="brand" id="brand"></div><nav aria-label="Main navigation"><button id="home">Home</button><button id="activity">Activity</button></nav></div></header>
 <main id="screen"></main>
+<script src="config.js"></script>
 <script>
 'use strict';
-const settings = { name: 'Skeem', rate: 0.65, feeCents: 299 };
+
 const screen = document.querySelector('#screen');
 const homeButton = document.querySelector('#home');
 const activityButton = document.querySelector('#activity');
@@ -86,16 +87,12 @@ function details() {
   route('', '<section class="panel"><span class="demo">Simulated payment</span><h1>' +
     (draft.job ? 'Pay for a job' : 'Send money') + '</h1><form><label>Recipient<select name="recipient" required><option value="">Choose a recipient</option>' +
     data.people.map((person, index) => '<option value="' + index + '">' + clean(person.name) + (draft.job && person.name === 'Tawanda Moyo' ? ' (roofer)' : '') + '</option>').join('') +
-    '<option value="new">Add a recipient</option></select></label><div id="new-person" hidden><label>Recipient name<input name="personName" maxlength="70"></label><label>Zimbabwe phone number<input name="phone" type="tel" maxlength="25" placeholder="+263 …"></label></div><label>Amount in AUD<input name="amount" type="number" min="1" max="10000" step="0.01" required placeholder="0.00"></label>' +
-    (draft.job ? '<label>Job or milestone (optional)<input name="note" maxlength="160" placeholder="Roof installation complete"></label>' : '') +
-    '<button>Review payment</button></form></section>');
+    '<option value="new">Add a recipient</option></select></label><div id="new-person" hidden><label>Recipient name<input name="personName" maxlength="70"></label><label>Zimbabwe phone number<input name="phone" type="tel" maxlength="25" placeholder="+263 …"></label></div><button>Continue to amount</button></form></section>');
   const form = screen.querySelector('form');
   const fields = form.elements;
   fields.recipient.value = draft.selection;
   fields.personName.value = draft.name;
   fields.phone.value = draft.phone;
-  fields.amount.value = draft.rawAmount;
-  if (fields.note) fields.note.value = draft.note;
   function toggleRecipient() {
     const isNew = fields.recipient.value === 'new';
     screen.querySelector('#new-person').hidden = !isNew;
@@ -116,11 +113,31 @@ function details() {
       invalid.setCustomValidity('');
       return;
     }
-    Object.assign(draft, { selection, name, phone, rawAmount: fields.amount.value,
-      amount: Math.round(fields.amount.valueAsNumber * 100), note: fields.note?.value.trim() || '',
+    Object.assign(draft, { selection, name, phone,
       person: selection === 'new' ? { name, phone } : data.people[Number(selection)] });
-    review();
+    enterAmount();
   };
+}
+function enterAmount() {
+  route('', '<section class="panel"><h1>Enter amount</h1><p>Paying ' + clean(draft.person.name) + '</p><form><label>Amount in AUD<input name="amount" type="number" min="1" max="10000" step="0.01" required placeholder="0.00"></label>' +
+    (draft.job ? '<label>Job or milestone (optional)<input name="note" maxlength="160" placeholder="Roof installation complete"></label>' : '') +
+    '<div id="estimate" aria-live="polite"></div><button>Review payment</button><button type="button" class="quiet" id="change">Change recipient</button></form></section>');
+  const form = screen.querySelector('form');
+  const fields = form.elements;
+  fields.amount.value = draft.rawAmount;
+  if (fields.note) fields.note.value = draft.note;
+  function update() {
+    draft.rawAmount = fields.amount.value;
+    draft.amount = Math.round(fields.amount.valueAsNumber * 100);
+    screen.querySelector('#estimate').textContent = fields.amount.validity.valid
+      ? 'Demo fee ' + aud(settings.feeCents) + ' · You pay ' + aud(draft.amount + settings.feeCents) + ' · They receive ' + usd(Math.round(draft.amount * settings.rate))
+      : '';
+  }
+  fields.amount.oninput = update;
+  if (fields.note) fields.note.oninput = () => { draft.note = fields.note.value.trim(); };
+  update();
+  screen.querySelector('#change').onclick = details;
+  form.onsubmit = event => { event.preventDefault(); update(); review(); };
 }
 function summary(payment) {
   return '<dl><div><dt>Recipient</dt><dd>' + clean(payment.person.name) + '</dd></div><div><dt>Phone</dt><dd>' + clean(payment.person.phone) +
@@ -133,7 +150,7 @@ function review() {
   const payment = { person: draft.person, job: draft.job, note: draft.note, amount: draft.amount, fee: settings.feeCents, rate: settings.rate };
   route('', '<section class="panel"><span class="demo">Simulated payment</span><h1>Review payment</h1>' + summary(payment) +
     '<p id="error" role="alert" hidden></p><div class="actions"><button id="confirm">Confirm demo payment</button><button class="quiet" id="edit">Edit details</button></div></section>');
-  screen.querySelector('#edit').onclick = details;
+  screen.querySelector('#edit').onclick = enterAmount;
   const confirm = screen.querySelector('#confirm');
   confirm.onclick = () => {
     confirm.disabled = true;

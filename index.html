@@ -22,11 +22,12 @@ label{display:grid;gap:6px;font-weight:650}input,select{width:100%;padding:12px;
 #demo-notice{position:sticky;top:0;z-index:2;margin:0;padding:7px 12px;background:var(--lime);color:var(--ink);font-size:14px;font-weight:700;text-align:center}
 html{scroll-padding-top:44px}
 dd{min-width:0;overflow-wrap:anywhere}
+#sharing img{max-width:100%;height:auto} nav button[hidden]{display:none}@media(max-width:450px){nav button{padding:10px}.bar{gap:6px;padding-inline:12px}}
 </style>
 </head>
 <body>
 <p id="demo-notice">Demo · No real money moves</p>
-<header><div class="bar"><div class="brand" id="brand"></div><nav aria-label="Main navigation"><button id="home">Home</button><button id="activity">Activity</button></nav></div></header>
+<header><div class="bar"><div class="brand" id="brand"></div><nav aria-label="Main navigation"><button id="home">Home</button><button id="activity">Activity</button><button id="profile" hidden>Profile</button></nav></div></header>
 <main id="screen"></main>
 <script src="config.js"></script>
 <script>
@@ -141,7 +142,7 @@ function enterAmount() {
   form.onsubmit = event => { event.preventDefault(); update(); review(); };
 }
 function summary(payment) {
-  return '<dl><div><dt>Recipient</dt><dd>' + clean(payment.person.name) + '</dd></div><div><dt>Phone</dt><dd>' + clean(payment.person.phone) +
+  return '<dl><div><dt>Recipient</dt><dd>' + clean(payment.person.name) + '</dd></div><div><dt>' + (payment.person.profileId ? 'Payment profile' : 'Phone') + '</dt><dd>' + clean(payment.person.profileId ? payment.person.profileId.slice(0,8) : payment.person.phone) +
     '</dd></div>' + (payment.note ? '<div><dt>Job</dt><dd>' + clean(payment.note) + '</dd></div>' : '') +
     '<div><dt>Amount</dt><dd>' + aud(payment.amount) + '</dd></div><div><dt>Demo rate</dt><dd>A$1 = US$' + payment.rate.toFixed(2) +
     '</dd></div><div><dt>Fee</dt><dd>' + aud(payment.fee) + '</dd></div><div><dt>You pay</dt><dd>' + aud(payment.amount + payment.fee) +
@@ -194,6 +195,51 @@ function receipt(payment) {
   route('activity', '<section class="panel"><span class="demo">Completed · Demo</span><h1>Payment receipt</h1><p class="muted">Reference ' + clean(payment.ref) + '</p>' + summary(payment) + '<button id="all">View activity</button></section>');
   screen.querySelector('#all').onclick = activity;
 }
+async function profilePage() {
+  route('', '<section class="panel"><h1>Your demo profile</h1><p>Use a fictional display name. Anyone with your link can see it and start a simulated payment.</p><form><label>Display name<input required maxlength="70" name="displayName"></label><button>Save profile</button></form><div id="sharing"></div><p role="status"></p></section>');
+  const form = screen.querySelector('form');
+  const status = screen.querySelector('[role=status]');
+  const sharing = screen.querySelector('#sharing');
+  function show(profile) {
+    if (!profile) return;
+    form.elements.displayName.value = profile.name;
+    const url = new URL(location.pathname,location.origin);
+    url.hash = 'pay='+profile.id;
+    const qr = qrcode(0,'M');
+    qr.addData(url.href); qr.make();
+    sharing.innerHTML = '<h2>Your payment link</h2>' + qr.createImgTag(4,16,'Scan to open the payment link') + '<label>Share this link<input readonly></label><button type="button">Copy link</button>';
+    sharing.querySelector('input').value = url.href;
+    sharing.querySelector('button').onclick = async () => {
+      try { await navigator.clipboard.writeText(url.href); status.textContent = 'Link copied.'; }
+      catch { sharing.querySelector('input').select(); status.textContent = 'Copy the selected link.'; }
+    };
+  }
+  form.querySelector('button').disabled = true;
+  try {
+    const response = await fetch('/api/profile');
+    if (!response.ok) throw Error();
+    show(await response.json());
+    form.querySelector('button').disabled = false;
+  } catch { status.textContent = 'Profile could not load. Open Profile to retry.'; }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    try {
+      const response = await fetch('/api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:form.elements.displayName.value.trim()})});
+      if (!response.ok) throw Error();
+      show(await response.json()); status.textContent = 'Profile saved.';
+    } catch { status.textContent = 'Could not save the profile. Check the name and retry.'; }
+  };
+}
+async function openPaymentLink() {
+  const id = location.hash.slice(5);
+  try {
+    const response = await fetch('/api/profiles/'+encodeURIComponent(id));
+    if (!response.ok) throw Error();
+    const profile = await response.json();
+    draft = {job:false,selection:'',person:{name:profile.name,profileId:profile.id},note:'',rawAmount:''};
+    enterAmount();
+  } catch { route('', '<section class="panel"><h1>Payment link unavailable</h1><p>Ask the recipient for their current demo link.</p></section>'); }
+}
 async function boot() {
   if (serverMode) {
     try {
@@ -212,6 +258,12 @@ async function boot() {
   }
   homeButton.onclick = home;
   activityButton.onclick = activity;
+  if (serverMode) {
+    const button = document.querySelector('#profile');
+    button.hidden = false;
+    button.onclick = profilePage;
+    if (location.hash.startsWith('#pay=')) return openPaymentLink();
+  }
   home();
 }
 boot();

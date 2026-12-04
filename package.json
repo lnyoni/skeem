@@ -1,0 +1,1 @@
+{"name":"skeem-demo","private":true,"scripts":{"start":"node server.mjs"},"dependencies":{"qrcode-generator":"1.4.4"}}

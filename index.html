@@ -22,6 +22,7 @@ label{display:grid;gap:6px;font-weight:650}input,select{width:100%;padding:12px;
 #demo-notice{position:sticky;top:0;z-index:2;margin:0;padding:7px 12px;background:var(--lime);color:var(--ink);font-size:14px;font-weight:700;text-align:center}
 html{scroll-padding-top:44px}
 dd{min-width:0;overflow-wrap:anywhere}
+.tour{display:inline-flex;align-items:center;min-height:44px;color:var(--lime);text-underline-offset:4px}
 </style>
 </head>
 <body>
@@ -70,7 +71,7 @@ function bindReceipts() {
   });
 }
 function home() {
-  route('home', '<section class="hero"><div class="hero-copy"><h1>Send money.<br>Pay people.</h1><p>Pay someone directly in Zimbabwe.</p></div><div class="corridor"><span>Australia to Zimbabwe</span><strong>AUD / USD</strong></div></section><div class="grid"><section class="card"><h2>Send money</h2><p>Send money to family or friends.</p><button id="send">Start a transfer</button></section><section class="card"><h2>Pay for a job</h2><p>Pay someone directly for their work.</p><button id="job">Start a job payment</button></section></div><section class="card"><h2>Recent activity</h2>' + recent() + '</section>');
+  route('home', '<section class="hero"><div class="hero-copy"><h1>Send money.<br>Pay people.</h1><p>Pay someone directly in Zimbabwe.</p><a class="tour" href="overview.html">Explore the app →</a></div><div class="corridor"><span>Australia to Zimbabwe</span><strong>AUD / USD</strong></div></section><div class="grid"><section class="card"><h2>Send money</h2><p>Send money to family or friends.</p><button id="send">Start a transfer</button></section><section class="card"><h2>Pay for a job</h2><p>Pay someone directly for their work.</p><button id="job">Start a job payment</button></section></div><section class="card"><h2>Recent activity</h2>' + recent() + '</section>');
   screen.querySelector('#send').onclick = () => start(false);
   screen.querySelector('#job').onclick = () => start(true);
   bindReceipts();

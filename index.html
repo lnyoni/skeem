@@ -42,6 +42,7 @@ const sample = { people: [
 ], payments: [] };
 let data;
 try { data = JSON.parse(localStorage.getItem(storageKey)) || sample; } catch { data = sample; }
+const serverMode = document.documentElement.dataset.server === 'true';
 let draft;
 document.title = document.querySelector('#brand').textContent = settings.name;
 const aud = cents => 'A$' + (cents / 100).toFixed(2);
@@ -152,8 +153,27 @@ function review() {
     '<p id="error" role="alert" hidden></p><div class="actions"><button id="confirm">Confirm demo payment</button><button class="quiet" id="edit">Edit details</button></div></section>');
   screen.querySelector('#edit').onclick = enterAmount;
   const confirm = screen.querySelector('#confirm');
-  confirm.onclick = () => {
+  confirm.onclick = async () => {
     confirm.disabled = true;
+    if (serverMode) {
+      try {
+        draft.key ||= crypto.randomUUID();
+        const response = await fetch('/api/payments', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...payment,key:draft.key})
+        });
+        if (!response.ok) throw new Error();
+        const saved = await response.json();
+        if (!data.people.some(person => person.phone === saved.person.phone && person.name === saved.person.name)) data.people.push(saved.person);
+        data.payments = [saved,...data.payments.filter(item => item.ref !== saved.ref)];
+        receipt(saved);
+      } catch {
+        screen.querySelector('#error').textContent = 'Could not confirm the demo payment. Retry to check the same transaction.';
+        screen.querySelector('#error').hidden = false;
+        confirm.disabled = false;
+      }
+      return;
+    }
     const completed = { ...payment, ref: 'SK-' + (data.payments.length + 1).toString().padStart(5, '0') };
     const updated = { people: draft.selection === 'new' ? [...data.people, draft.person] : data.people,
       payments: [completed, ...data.payments] };
@@ -174,9 +194,27 @@ function receipt(payment) {
   route('activity', '<section class="panel"><span class="demo">Completed · Demo</span><h1>Payment receipt</h1><p class="muted">Reference ' + clean(payment.ref) + '</p>' + summary(payment) + '<button id="all">View activity</button></section>');
   screen.querySelector('#all').onclick = activity;
 }
-homeButton.onclick = home;
-activityButton.onclick = activity;
-home();
+async function boot() {
+  if (serverMode) {
+    try {
+      const response = await fetch('/api/payments');
+      if (!response.ok) throw new Error();
+      const payments = await response.json();
+      const people = [...sample.people];
+      for (const {person} of payments) {
+        if (!people.some(p => p.name === person.name && p.phone === person.phone)) people.push(person);
+      }
+      data = {payments,people};
+    } catch {
+      screen.textContent = 'Demo history could not load. Refresh to retry.';
+      return;
+    }
+  }
+  homeButton.onclick = home;
+  activityButton.onclick = activity;
+  home();
+}
+boot();
 </script>
 </body>
 </html>

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skeem</title>
+<style>
+:root{--lime:#c6ff39;--ink:#151813;--paper:#f8f8f2;--muted:#555e51;--line:#dedfd4}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px system-ui,sans-serif}
+header{border-bottom:1px solid var(--line)}.bar,main{max-width:1024px;margin:auto;padding:20px 24px}.bar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:33px;font-weight:950;letter-spacing:-2.5px;font-style:italic}nav{display:flex;gap:6px}
+button,input,select{font:inherit}button{cursor:pointer;font-weight:750;border:1px solid transparent;border-radius:100px;padding:12px 19px;background:var(--lime);color:var(--ink)}
+button:hover{filter:brightness(.94)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #648800;outline-offset:3px}
+nav button,.quiet{background:transparent;border-color:var(--line)}nav [aria-current=page]{background:var(--ink);color:white}
+main{padding-top:34px}.hero{display:grid;grid-template-columns:1.15fr .85fr;overflow:hidden;background:var(--ink);color:white;border-radius:28px;min-height:290px}
+.hero-copy{padding:36px}.hero h1{font-size:clamp(42px,7vw,78px);line-height:.94;letter-spacing:-.075em;margin:16px 0}.hero p{color:#d3d8ce;margin-bottom:0}
+.demo{display:inline-block;font-size:13px;font-weight:750;color:var(--ink);background:var(--lime);border-radius:100px;padding:6px 11px}.corridor{background:var(--lime);color:var(--ink);display:grid;align-content:center;padding:32px;gap:12px;font-weight:800}.corridor strong{font-size:clamp(35px,5vw,55px);line-height:1;letter-spacing:-.06em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 34px}.card,.panel{background:white;border:1px solid var(--line);border-radius:22px;padding:24px}.card h2,.panel h1{margin:0 0 8px}.card p,.muted{color:var(--muted)}.card button{margin-top:6px}.panel{max-width:570px;margin:0 auto}.panel form{display:grid;gap:16px;margin-top:20px}
+label{display:grid;gap:6px;font-weight:650}input,select{width:100%;padding:12px;border:1px solid #a9ada0;border-radius:10px;background:white;color:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.rows{padding:0;list-style:none}.rows li{border-top:1px solid var(--line);padding:14px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.row small{display:block;color:var(--muted);margin-top:4px}dl{background:var(--paper);padding:16px;border-radius:12px}dl div{display:flex;justify-content:space-between;gap:14px;padding:6px 0}dd{margin:0;text-align:right;font-weight:700}#error{color:#a22026}.empty{padding:20px 0;color:var(--muted)}
+@media(max-width:580px){.bar,main{padding:16px}.hero{grid-template-columns:1fr}.hero-copy{padding:26px}.corridor{padding:15px 26px;display:flex;align-items:center;justify-content:space-between}.corridor strong{font-size:30px}.grid{grid-template-columns:1fr}.card,.panel{padding:20px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><div class="brand" id="brand"></div><nav aria-label="Main navigation"><button id="home">Home</button><button id="activity">Activity</button></nav></div></header>
+<main id="screen"></main>
+<script>
+'use strict';
+const settings = { name: 'Skeem', rate: 0.65, feeCents: 299 };
+const screen = document.querySelector('#screen');
+const homeButton = document.querySelector('#home');
+const activityButton = document.querySelector('#activity');
+const storageKey = 'skeem-demo-v1';
+const sample = { people: [
+  { name: 'Auntie Ruth', phone: '+263 770 000 001' },
+  { name: 'Tawanda Moyo', phone: '+263 770 000 002' }
+], payments: [] };
+let data;
+try { data = JSON.parse(localStorage.getItem(storageKey)) || sample; } catch { data = sample; }
+let draft;
+document.title = document.querySelector('#brand').textContent = settings.name;
+const aud = cents => 'A$' + (cents / 100).toFixed(2);
+const usd = cents => 'US$' + (cents / 100).toFixed(2);
+const clean = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+function route(page, html) {
+  homeButton.setAttribute('aria-current', page === 'home' ? 'page' : 'false');
+  activityButton.setAttribute('aria-current', page === 'activity' ? 'page' : 'false');
+  screen.innerHTML = html;
+  const heading = screen.querySelector('h1');
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function recent() {
+  if (!data.payments.length) return '<p class="empty">Your demo payments will appear here.</p>';
+  return '<ul class="rows">' + data.payments.map((payment, index) =>
+    '<li class="row"><div><strong>' + clean(payment.person.name) + '</strong><small>' +
+    (payment.job ? 'Job payment' : 'Money transfer') + ' · Completed (demo)</small></div><button class="quiet" data-receipt="' +
+    index + '" aria-label="View receipt for ' + clean(payment.person.name) + '">' + aud(payment.amount) + '</button></li>'
+  ).join('') + '</ul>';
+}
+function bindReceipts() {
+  screen.querySelectorAll('[data-receipt]').forEach(button => {
+    button.onclick = () => receipt(data.payments[Number(button.dataset.receipt)]);
+  });
+}
+function home() {
+  route('home', '<section class="hero"><div class="hero-copy"><span class="demo">Demo · No real money moves</span><h1>Send money.<br>Pay people.</h1><p>Pay someone directly in Zimbabwe.</p></div><div class="corridor"><span>Australia to Zimbabwe</span><strong>AUD / USD</strong></div></section><div class="grid"><section class="card"><h2>Send money</h2><p>Send money to family or friends.</p><button id="send">Start a transfer</button></section><section class="card"><h2>Pay for a job</h2><p>Pay someone directly for their work.</p><button id="job">Start a job payment</button></section></div><section class="card"><h2>Recent activity</h2>' + recent() + '</section>');
+  screen.querySelector('#send').onclick = () => start(false);
+  screen.querySelector('#job').onclick = () => start(true);
+  bindReceipts();
+}
+function activity() {
+  route('activity', '<section class="panel"><h1>Activity</h1>' + recent() + '</section>');
+  bindReceipts();
+}
+function start(job) {
+  draft = { job, selection: '', name: '', phone: '', note: '', rawAmount: '' };
+  details();
+}
+function details() {
+  route('', '<section class="panel"><span class="demo">Simulated payment</span><h1>' +
+    (draft.job ? 'Pay for a job' : 'Send money') + '</h1><form><label>Recipient<select name="recipient" required><option value="">Choose a recipient</option>' +
+    data.people.map((person, index) => '<option value="' + index + '">' + clean(person.name) + '</option>').join('') +
+    '<option value="new">Add a recipient</option></select></label><div id="new-person" hidden><label>Recipient name<input name="personName" maxlength="70"></label><label>Zimbabwe phone number<input name="phone" type="tel" maxlength="25" placeholder="+263 …"></label></div><label>Amount in AUD<input name="amount" type="number" min="1" max="10000" step="0.01" required placeholder="0.00"></label>' +
+    (draft.job ? '<label>Job or milestone (optional)<input name="note" maxlength="160" placeholder="Roof installation complete"></label>' : '') +
+    '<button>Review payment</button></form></section>');
+  const form = screen.querySelector('form');
+  const fields = form.elements;
+  fields.recipient.value = draft.selection;
+  fields.personName.value = draft.name;
+  fields.phone.value = draft.phone;
+  fields.amount.value = draft.rawAmount;
+  if (fields.note) fields.note.value = draft.note;
+  function toggleRecipient() {
+    const isNew = fields.recipient.value === 'new';
+    screen.querySelector('#new-person').hidden = !isNew;
+    fields.personName.required = isNew;
+    fields.phone.required = isNew;
+  }
+  fields.recipient.onchange = toggleRecipient;
+  toggleRecipient();
+  form.onsubmit = event => {
+    event.preventDefault();
+    const selection = fields.recipient.value;
+    const name = fields.personName.value.trim();
+    const phone = fields.phone.value.trim();
+    if (selection === 'new' && (!name || !/^\+?[\d ()-]+$/.test(phone) || phone.replace(/\D/g, '').length < 8)) {
+      const invalid = name ? fields.phone : fields.personName;
+      invalid.setCustomValidity(name ? 'Enter a valid phone number.' : 'Enter a recipient name.');
+      invalid.reportValidity();
+      invalid.setCustomValidity('');
+      return;
+    }
+    Object.assign(draft, { selection, name, phone, rawAmount: fields.amount.value,
+      amount: Math.round(fields.amount.valueAsNumber * 100), note: fields.note?.value.trim() || '',
+      person: selection === 'new' ? { name, phone } : data.people[Number(selection)] });
+    review();
+  };
+}
+function summary(payment) {
+  return '<dl><div><dt>Recipient</dt><dd>' + clean(payment.person.name) + '</dd></div><div><dt>Phone</dt><dd>' + clean(payment.person.phone) +
+    '</dd></div>' + (payment.note ? '<div><dt>Job</dt><dd>' + clean(payment.note) + '</dd></div>' : '') +
+    '<div><dt>Amount</dt><dd>' + aud(payment.amount) + '</dd></div><div><dt>Demo rate</dt><dd>A$1 = US$' + payment.rate.toFixed(2) +
+    '</dd></div><div><dt>Fee</dt><dd>' + aud(payment.fee) + '</dd></div><div><dt>You pay</dt><dd>' + aud(payment.amount + payment.fee) +
+    '</dd></div><div><dt>They receive</dt><dd>' + usd(Math.round(payment.amount * payment.rate)) + '</dd></div></dl>';
+}
+function review() {
+  const payment = { person: draft.person, job: draft.job, note: draft.note, amount: draft.amount, fee: settings.feeCents, rate: settings.rate };
+  route('', '<section class="panel"><span class="demo">Simulated payment</span><h1>Review payment</h1>' + summary(payment) +
+    '<p id="error" role="alert" hidden></p><div class="actions"><button id="confirm">Confirm demo payment</button><button class="quiet" id="edit">Edit details</button></div></section>');
+  screen.querySelector('#edit').onclick = details;
+  const confirm = screen.querySelector('#confirm');
+  confirm.onclick = () => {
+    confirm.disabled = true;
+    const completed = { ...payment, ref: 'SK-' + (data.payments.length + 1).toString().padStart(5, '0') };
+    const updated = { people: draft.selection === 'new' ? [...data.people, draft.person] : data.people,
+      payments: [completed, ...data.payments] };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {
+      const error = screen.querySelector('#error');
+      error.textContent = 'This browser could not save the payment. Check that storage is enabled and try again.';
+      error.hidden = false;
+      confirm.disabled = false;
+      return;
+    }
+    data = updated;
+    receipt(completed);
+  };
+}
+function receipt(payment) {
+  route('activity', '<section class="panel"><span class="demo">Completed · Demo</span><h1>Payment receipt</h1><p class="muted">Reference ' + clean(payment.ref) + '</p>' + summary(payment) + '<button id="all">View activity</button></section>');
+  screen.querySelector('#all').onclick = activity;
+}
+homeButton.onclick = home;
+activityButton.onclick = activity;
+home();
+</script>
+</body>
+</html>

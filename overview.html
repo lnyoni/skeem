@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App overview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7ef;color:#173c30;font:16px/1.5 system-ui,sans-serif}
+.wrap{max-width:1040px;margin:auto;padding:20px clamp(16px,4vw,44px)}
+header,.steps{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:32px;font-style:italic;font-weight:900;letter-spacing:-2px}
+a{color:inherit;text-underline-offset:4px}
+a,button{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+main{display:grid;grid-template-columns:1fr 1fr;background:#163e30;color:#faf9ee;border-radius:28px;overflow:hidden;margin-top:16px}
+.copy{padding:clamp(24px,4vw,52px);align-self:center}
+h1{font:normal clamp(44px,6vw,76px)/.99 Georgia,serif;letter-spacing:-.055em;margin:18px 0}
+h1 em{color:#d9fb91}.copy p{max-width:34ch}
+.cta{background:#d9fb91;color:#18382c;font-weight:700;border-radius:50px;text-decoration:none;padding:10px 22px;margin-top:10px}
+.stage{display:grid;place-items:center;padding:36px 12px;background:repeating-radial-gradient(ellipse at 80% 28%,transparent 0 18px,#91b66733 19px 20px),#abc988;perspective:900px}
+.phone{width:min(242px,94%);padding:13px 10px 18px;border-radius:33px;border:3px solid #48594c;background:#19251e;box-shadow:5px 4px 0 #627461,12px 18px 24px #20392844;animation:turn 4s ease-in-out 1}
+@keyframes turn{0%{transform:rotateY(-45deg) rotateZ(-5deg)}65%{transform:rotateY(14deg) rotateZ(2deg)}}
+@media(prefers-reduced-motion:reduce){.phone{animation:none}}
+.display{min-height:300px;background:#fffef5;border-radius:21px;padding:12px 16px;color:#173c30}
+.camera{width:55px;height:8px;border-radius:8px;margin:0 auto 22px;background:#19251e}
+.display h2{font:28px/1.05 Georgia,serif;margin:12px 0}.amount{font-size:30px;letter-spacing:-1.5px;font-weight:bold;margin:10px 0}.detail{font-size:14px;border-top:1px dashed #b1bfac;padding-top:12px}
+.steps{margin:16px 0;justify-content:center;flex-wrap:wrap}
+button{font:inherit;color:inherit;background:transparent;border:1px solid #acb9a5;border-radius:40px;padding:6px 15px;cursor:pointer}
+button[aria-pressed=true]{background:#173c30;color:white}
+@media(max-width:650px){main{grid-template-columns:1fr}.stage{padding:26px 12px}.steps{gap:5px}.steps button{font-size:14px;padding-inline:12px}}
+</style>
+</head>
+<body><div class="wrap">
+<header><strong class="brand"></strong><a href="./">Open demo</a></header>
+<main><section class="copy"><small>Australia → Zimbabwe</small><h1>Send money.<br><em>Pay for a job.</em></h1><p>Send support to family or pay a worker directly. See the fee in Australian dollars, what they receive in US dollars, and the receipt for the work.</p><a class="cta" href="./">Try the payment demo</a><p><small>Simulated payments · No real money moves</small></p></section>
+<section class="stage" aria-label="Interactive phone preview"><div class="phone"><div class="display"><div class="camera" aria-hidden="true"></div><div id="example" aria-live="polite"></div></div></div></section></main>
+<div class="steps" role="group" aria-label="Phone demo screens"><button>Recipient</button><button>Review</button><button>Receipt</button></div></div>
+<script src="config.js"></script>
+<script>
+document.querySelector('.brand').textContent=settings.name;
+document.title=settings.name+' · App overview';
+const fee=(settings.feeCents/100).toFixed(2);
+const received='US$'+(100*settings.rate).toFixed(2);
+const screens=[
+  ['Pay for a job','Tawanda Moyo','Roofer','Milestone · Roof installation complete'],
+  ['Review payment','Tawanda receives',received,'You pay A$'+(100+settings.feeCents/100).toFixed(2)+', including the A$'+fee+' demo fee.'],
+  ['Activity · Demo receipt','Tawanda Moyo',received,'Roof installation complete · Completed']
+];
+const buttons=document.querySelectorAll('.steps button');
+function select(index){
+  const [label,title,amount,detail]=screens[index];
+  document.querySelector('#example').innerHTML='<small>'+label+'</small><h2>'+title+'</h2><p class="amount">'+amount+'</p><p class="detail">'+detail+'</p>';
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+}
+buttons.forEach((button,i)=>button.onclick=()=>select(i));
+select(0);
+</script></body></html>
